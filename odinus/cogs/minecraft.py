@@ -58,6 +58,14 @@ BLUE = "\x1b[0;34m"
 PINK = "\x1b[0;35m"
 CYAN = "\x1b[0;36m"
 
+# Color de cada tipo de anuncio (evento "announcement").
+ANNOUNCEMENT_COLORS = {
+    "clan": CYAN,
+    "level": GREEN,
+    "war": RED,
+    "contest": PINK,
+}
+
 CONTROL_CHARACTERS = re.compile(r"[\x00-\x1f\x7f]")
 
 ERROR_MESSAGES = {
@@ -759,6 +767,14 @@ class MinecraftCog(commands.Cog):
                 f"{YELLOW}[★] {name} consiguió el logro "
                 f"\"{clean_text(data.get('title', '?'), 100)}\"{RESET}"
             )
+
+        elif event_type == "announcement":
+            # Anuncios de otros plugins Odin (clanes, guerras...).
+            color = ANNOUNCEMENT_COLORS.get(str(data.get("category")), CYAN)
+            message = clean_text(data.get("message", ""), 512).strip()
+
+            if message:
+                self._chat_line(f"{color}{message}{RESET}")
 
         elif event_type == "console_line":
             self._console_lines(data)
