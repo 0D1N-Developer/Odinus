@@ -66,6 +66,17 @@ ANNOUNCEMENT_COLORS = {
     "contest": PINK,
 }
 
+# Color de cada tipo de aviso para el staff (evento "staff_alert").
+STAFF_ALERT_COLORS = {
+    "lag": discord.Color.red(),
+    "clean": discord.Color.gold(),
+    "crowd": discord.Color.orange(),
+    "machine": discord.Color.orange(),
+    "error": discord.Color.dark_red(),
+}
+# Canales que solo pueden ser privados.
+PRIVATE_CHANNELS = ("consola", "avisos", "avisos_odin")
+
 CONTROL_CHARACTERS = re.compile(r"[\x00-\x1f\x7f]")
 
 ERROR_MESSAGES = {
@@ -169,6 +180,32 @@ def render_terminal(lines: list[str]) -> str:
 def terminal_fits(lines: list[str]) -> bool:
     """Return whether the lines fit in one Discord message."""
     return len("\n".join(lines)) <= ROOM
+
+
+def build_staff_alert_embed(data: dict[str, Any]) -> discord.Embed | None:
+    """Build the card of a staff-only alert, or None if it says nothing."""
+    title = clean_text(data.get("title", ""), 200).strip()
+
+    if not title:
+        return None
+
+    lines = data.get("lines")
+    description = "\n".join(
+        discord.utils.escape_markdown(clean_text(line, 300))
+        for line in (lines[:10] if isinstance(lines, list) else [])
+    )
+    embed = discord.Embed(
+        title=discord.utils.escape_markdown(title)[:256],
+        description=description[:4000] or None,
+        color=STAFF_ALERT_COLORS.get(
+            str(data.get("category")),
+            discord.Color.blurple(),
+        ),
+        timestamp=discord.utils.utcnow(),
+    )
+    embed.set_footer(text="Odinus • Solo para el staff")
+
+    return embed
 
 
 def build_link_intro_embed(settings: MinecraftGuildSettings) -> discord.Embed:
@@ -436,6 +473,9 @@ class MinecraftCog(commands.Cog):
 
         self.chat_lines = LineBuffer(bot)
         self.console_lines = LineBuffer(bot)
+
+        # Los avisos del staff se mandan de uno en uno, en su orden.
+        self.alerts_lock = asyncio.Lock()
 
         # Evita anunciar dos veces que el servidor se apagó.
         self.offline_announced = True
@@ -776,6 +816,9 @@ class MinecraftCog(commands.Cog):
             if message:
                 self._chat_line(f"{color}{message}{RESET}")
 
+        elif event_type == "staff_alert":
+            self._spawn(self._staff_alert(data))
+
         elif event_type == "console_line":
             self._console_lines(data)
 
@@ -801,6 +844,56 @@ class MinecraftCog(commands.Cog):
             if settings.console_channel_id is not None:
                 for line in cleaned:
                     self.console_lines.add(settings.console_channel_id, line)
+
+    async def _staff_alert(self, data: dict[str, Any]) -> None:
+        """Post a staff-only alert in the private channels that asked for it.
+
+        Details (``detail``) are only for the owner: they never reach the
+        channel shared with the moderators.
+        """
+        embed = build_staff_alert_embed(data)
+
+        if embed is None:
+            return
+
+        detail = data.get("detail") is not False
+
+        async with self.alerts_lock:
+            await self.bot.wait_until_ready()
+
+            for settings in list(self.guild_settings.values()):
+                targets = {settings.owner_alerts_channel_id}
+
+                if not detail:
+                    targets.add(settings.alerts_channel_id)
+
+                for channel_id in targets - {None}:
+                    channel = self.bot.get_channel(channel_id)
+
+                    if not isinstance(channel, discord.TextChannel):
+                        continue
+
+                    # Pudo volverse público después de elegirlo.
+                    if channel.permissions_for(
+                        channel.guild.default_role
+                    ).view_channel:
+                        LOGGER.warning(
+                            "Staff alerts channel_id=%s is public: "
+                            "alert not sent.",
+                            channel_id,
+                        )
+                        continue
+
+                    try:
+                        await channel.send(
+                            embed=embed,
+                            allowed_mentions=discord.AllowedMentions.none(),
+                        )
+                    except discord.HTTPException:
+                        LOGGER.warning(
+                            "Could not send a staff alert to channel_id=%s",
+                            channel_id,
+                        )
 
     async def _complete_link(self, data: dict[str, Any]) -> None:
         try:
@@ -1469,6 +1562,11 @@ class MinecraftCog(commands.Cog):
             app_commands.Choice(name="Estado del servidor", value="estado"),
             app_commands.Choice(name="Economía", value="economia"),
             app_commands.Choice(name="Vinculación de cuentas", value="vinculacion"),
+            app_commands.Choice(name="Avisos del staff (privado)", value="avisos"),
+            app_commands.Choice(
+                name="Avisos solo para ODIN (privado)",
+                value="avisos_odin",
+            ),
         ]
     )
     @app_commands.checks.has_permissions(administrator=True)
@@ -1528,11 +1626,11 @@ class MinecraftCog(commands.Cog):
             return
 
         if (
-            tipo.value == "consola"
+            tipo.value in PRIVATE_CHANNELS
             and canal.permissions_for(guild.default_role).view_channel
         ):
             await interaction.response.send_message(
-                "🔒 La consola debe ser un canal **privado**: ahora mismo "
+                f"🔒 **{tipo.name}** debe ser un canal privado: ahora mismo "
                 "`@everyone` puede verlo. Quítale el permiso de ver el "
                 "canal y vuelve a intentarlo.",
                 ephemeral=True,
@@ -1586,6 +1684,17 @@ class MinecraftCog(commands.Cog):
             extra = (
                 "\nLos comandos de este tema solo funcionarán en ese canal."
                 + extra
+            )
+        elif tipo.value == "avisos":
+            extra = (
+                "\nAquí llegarán los avisos de lag, limpiezas y máquinas. "
+                "Los detalles que solo ve ODIN no salen aquí: para esos "
+                "está el otro canal de avisos."
+            )
+        elif tipo.value == "avisos_odin":
+            extra = (
+                "\nAquí llega todo: los avisos del staff y además quién "
+                "cambió qué, tirones sueltos y errores de plugins."
             )
         elif tipo.value == "chat":
             extra = (

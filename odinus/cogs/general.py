@@ -217,7 +217,7 @@ class GeneralCog(commands.Cog):
             "`/recompensa lista` — Muestra las recompensas configuradas.\n\n"
 
             "**Minecraft**\n"
-            "`/minecraft_admin canal` — Configura los canales de chat, consola, estado, economía y vinculación.\n"
+            "`/minecraft_admin canal` — Configura los canales de chat, consola, estado, economía, vinculación y avisos del staff.\n"
             "`/minecraft_admin direccion` — Configura la IP de Java y Bedrock que se muestra en el estado.\n"
             "`/minecraft_admin depositar` — Da dinero de Minecraft a un miembro vinculado.\n"
             "`/minecraft_admin retirar` — Quita dinero de Minecraft a un miembro vinculado.\n"

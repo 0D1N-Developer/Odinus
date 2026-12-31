@@ -129,7 +129,7 @@ con los cambios de nivel.
 
 #### Minecraft
 
-* `/minecraft_admin canal` — Configura los canales de chat, consola, estado, economía y vinculación.
+* `/minecraft_admin canal` — Configura los canales de chat, consola, estado, economía, vinculación y avisos del staff.
 * `/minecraft_admin direccion` — Configura la IP de Java y Bedrock que se muestra en el estado.
 * `/minecraft_admin depositar` — Da dinero de Minecraft a un miembro vinculado.
 * `/minecraft_admin retirar` — Quita dinero de Minecraft a un miembro vinculado.
@@ -409,6 +409,9 @@ solo cambia la URL en la configuración del plugin.
 * **Consola de admins:** un canal privado recibe la consola real del servidor
   y lo que escribe un administrador ahí se ejecuta como comando; el comando
   y su respuesta aparecen en la misma terminal.
+* **Avisos del staff:** dos canales privados opcionales reciben los avisos de
+  Odin-ClearLag (lag, limpiezas, amontonamientos, máquinas). El del staff no
+  muestra los detalles que en el juego solo ve ODIN; el de ODIN los recibe todos.
 * **Estado:** un mensaje fijo que se actualiza solo (en línea, jugadores, TPS)
   y muestra la IP de Java y Bedrock si se configura con `/minecraft_admin direccion`.
 * **Vinculación:** `/minecraft vincular` pone el nick en la whitelist y da un

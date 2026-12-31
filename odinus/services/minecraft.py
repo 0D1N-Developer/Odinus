@@ -14,12 +14,15 @@ CHANNEL_COLUMNS = {
     "estado": "status_channel_id",
     "economia": "economy_channel_id",
     "vinculacion": "link_channel_id",
+    "avisos": "alerts_channel_id",
+    "avisos_odin": "owner_alerts_channel_id",
 }
 
 SETTINGS_COLUMNS = (
     "guild_id, chat_channel_id, console_channel_id, status_channel_id, "
     "status_message_id, economy_channel_id, link_channel_id, "
-    "java_address, bedrock_address"
+    "java_address, bedrock_address, alerts_channel_id, "
+    "owner_alerts_channel_id"
 )
 
 # Columnas añadidas después de la primera versión de la tabla.
@@ -27,6 +30,8 @@ ADDED_SETTINGS_COLUMNS = (
     ("link_channel_id", "INTEGER"),
     ("java_address", "TEXT"),
     ("bedrock_address", "TEXT"),
+    ("alerts_channel_id", "INTEGER"),
+    ("owner_alerts_channel_id", "INTEGER"),
 )
 
 
@@ -53,6 +58,8 @@ class MinecraftGuildSettings:
     link_channel_id: int | None = None
     java_address: str | None = None
     bedrock_address: str | None = None
+    alerts_channel_id: int | None = None
+    owner_alerts_channel_id: int | None = None
 
 
 class MinecraftRepository:
